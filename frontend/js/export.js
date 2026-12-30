@@ -44,7 +44,7 @@
     if (!dom.previewEl) return document.createElement('div');
     var clone = dom.previewEl.cloneNode(true);
     var strip = clone.querySelectorAll(
-      '.code-copy-btn, .author-actions, .author-body-actions, .mdp-json-toolbar, .mdp-csv-toolbar, .bm-gutter-btn'
+      '.code-copy-btn, .author-actions, .author-body-actions, .mdp-json-toolbar, .mdp-csv-toolbar, .mdp-mermaid-actions, .bm-gutter-btn'
     );
     for (var i = 0; i < strip.length; i++) {
       if (strip[i].parentNode) strip[i].parentNode.removeChild(strip[i]);

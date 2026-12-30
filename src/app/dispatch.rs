@@ -107,6 +107,8 @@ impl App {
             IpcMessage::SaveAs(content) => self.save_as(&content),
             IpcMessage::ExportHtml(html) => self.export_html(&html),
             IpcMessage::ExportImage(png_b64) => self.export_image(&png_b64),
+            IpcMessage::CopyImage(png_b64) => self.copy_image(&png_b64),
+            IpcMessage::LightboxFullscreen(on) => self.set_lightbox_fullscreen(on),
             IpcMessage::Save(content) => {
                 if self.save_active_content(&content) && self.pending_window_close {
                     self.exit(control_flow);

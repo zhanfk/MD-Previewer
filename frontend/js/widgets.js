@@ -166,6 +166,15 @@
   var lbIsDragging = false;
   var lbStartX = 0;
   var lbStartY = 0;
+  var lbFullscreenRequested = false;
+
+  function notifyLightboxFullscreen(on) {
+    if (lbFullscreenRequested === on) return;
+    lbFullscreenRequested = on;
+    if (window.ipc && window.ipc.postMessage) {
+      window.ipc.postMessage('lightbox-fullscreen:' + (on ? '1' : '0'));
+    }
+  }
 
   function updateLightboxTransform() {
     if (!dom.lbImg) return;
@@ -198,7 +207,7 @@
   M.showLightboxItem = showLightboxItem;
   M.getLightboxState = function() { return { items: lbItems, index: lbIndex }; };
 
-  function openLightbox(src, caption, sourceImg) {
+  function openLightbox(src, caption, sourceImg, fullscreenWindow) {
     if (!dom.lightbox || !dom.lbImg) return;
     var imgs = dom.previewEl ? Array.prototype.slice.call(dom.previewEl.querySelectorAll('img')) : [];
     lbItems = imgs.map(function(el) {
@@ -215,19 +224,26 @@
       lbIndex = 0;
     }
     showLightboxItem(lbIndex);
+    dom.lightbox.classList.toggle('lightbox-full', !!fullscreenWindow);
     dom.lightbox.style.display = 'flex';
     document.body.classList.add('lightbox-open');
+    document.documentElement.classList.add('lightbox-open');
+    notifyLightboxFullscreen(!!fullscreenWindow);
   }
 
   function closeLightbox() {
     if (!dom.lightbox) return;
     dom.lightbox.style.display = 'none';
+    dom.lightbox.classList.remove('lightbox-full');
     document.body.classList.remove('lightbox-open');
+    document.documentElement.classList.remove('lightbox-open');
     if (dom.lbImg) dom.lbImg.src = '';
     lbItems = [];
     lbIndex = -1;
+    notifyLightboxFullscreen(false);
   }
   M.closeLightbox = closeLightbox;
+  M.openLightbox = openLightbox;
 
   if (dom.lbPrev) dom.lbPrev.addEventListener('click', function(e) {
     e.stopPropagation();

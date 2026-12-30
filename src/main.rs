@@ -5,6 +5,7 @@
 
 mod app;
 mod assets;
+mod clipboard;
 mod desktop;
 mod document;
 mod escape;

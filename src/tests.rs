@@ -2624,6 +2624,18 @@ pub(crate) fn base64_decode_and_export_ipc_messages_work() {
         parse_ipc_message("export-image\niVBORw0KGgo="),
         Some(IpcMessage::ExportImage("iVBORw0KGgo=".to_string()))
     );
+    assert_eq!(
+        parse_ipc_message("copy-image\niVBORw0KGgo="),
+        Some(IpcMessage::CopyImage("iVBORw0KGgo=".to_string()))
+    );
+    assert_eq!(
+        parse_ipc_message("lightbox-fullscreen:1"),
+        Some(IpcMessage::LightboxFullscreen(true))
+    );
+    assert_eq!(
+        parse_ipc_message("lightbox-fullscreen:0"),
+        Some(IpcMessage::LightboxFullscreen(false))
+    );
 }
 
 #[test]

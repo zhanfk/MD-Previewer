@@ -147,12 +147,31 @@ pub(crate) struct App {
     /// MD_PREVIEWER_BENCH=1 时记录启动时刻，首屏就绪即打印耗时并退出
     pub(crate) bench_started: Option<Instant>,
     pub(crate) ready: bool,
+    /// 图表全屏查看前窗口是否最大化；Some 表示当前正由灯箱占用真全屏
+    pub(crate) lightbox_was_maximized: Option<bool>,
 }
 
 impl App {
     pub(crate) fn eval(&self, script: &str) {
         if let Err(error) = self.webview.evaluate_script(script) {
             crate::logger::write_log("WARN", &format!("Failed to evaluate script: {error}"));
+        }
+    }
+
+    // 图表全屏查看：灯箱打开时让窗口真正进入无边框全屏，关闭时按原状态还原
+    pub(crate) fn set_lightbox_fullscreen(&mut self, on: bool) {
+        if on {
+            if self.lightbox_was_maximized.is_some() {
+                return;
+            }
+            self.lightbox_was_maximized = Some(self.window.is_maximized());
+            self.window
+                .set_fullscreen(Some(tao::window::Fullscreen::Borderless(None)));
+        } else if let Some(was_maximized) = self.lightbox_was_maximized.take() {
+            self.window.set_fullscreen(None);
+            if was_maximized {
+                self.window.set_maximized(true);
+            }
         }
     }
 

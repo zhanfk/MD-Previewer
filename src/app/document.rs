@@ -607,4 +607,24 @@ impl App {
             escape_js(self.strings.export_image_done)
         ));
     }
+
+    pub(crate) fn copy_image(&self, base64_png: &str) {
+        const PNG_MAGIC: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
+        let result = base64_decode(base64_png)
+            .filter(|bytes| bytes.starts_with(PNG_MAGIC))
+            .ok_or_else(|| "invalid PNG payload".to_string())
+            .and_then(|bytes| crate::clipboard::copy_png(&bytes));
+        if let Err(error) = &result {
+            eprintln!("copy image failed: {error}");
+        }
+        let message = if result.is_ok() {
+            self.strings.diagram_image_copied
+        } else {
+            self.strings.diagram_image_copy_failed
+        };
+        self.eval(&format!(
+            "if(window.__showToast)window.__showToast('{}');",
+            escape_js(message)
+        ));
+    }
 }

@@ -165,6 +165,211 @@
       'default';
   }
 
+  var DIAGRAM_ICONS = {
+    code: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    fullscreen: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
+    check: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+  };
+  var DIAGRAM_ACTION_FLASH_MS = 1200;
+
+  function previewConfig() {
+    return (window.__mdp && window.__mdp.CFG) || window.__mdPreviewerConfig || {};
+  }
+
+  function diagramToast(text) {
+    if (!text) return;
+    if (window.__mdp && window.__mdp.showToast) window.__mdp.showToast(text);
+    else if (window.__showToast) window.__showToast(text);
+  }
+
+  function diagramBackgroundColor() {
+    var style = window.getComputedStyle(document.body);
+    var color = style ? style.backgroundColor : '';
+    if (!color || color === 'transparent' || color === 'rgba(0, 0, 0, 0)') return '#ffffff';
+    return color;
+  }
+
+  function svgDimensions(svg) {
+    var box = svg.viewBox && svg.viewBox.baseVal;
+    if (box && box.width > 0 && box.height > 0) {
+      return { x: box.x || 0, y: box.y || 0, width: box.width, height: box.height };
+    }
+    var rect = svg.getBoundingClientRect();
+    return {
+      x: 0,
+      y: 0,
+      width: Math.max(1, Math.round(rect.width || svg.clientWidth || 320)),
+      height: Math.max(1, Math.round(rect.height || svg.clientHeight || 180))
+    };
+  }
+
+  function serializedDiagram(container) {
+    var svg = container.querySelector('svg');
+    if (!svg) return null;
+    var dims = svgDimensions(svg);
+    var background = diagramBackgroundColor();
+    var clone = svg.cloneNode(true);
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+    clone.setAttribute('width', String(dims.width));
+    clone.setAttribute('height', String(dims.height));
+    clone.style.maxWidth = 'none';
+    var backdrop = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    backdrop.setAttribute('x', String(dims.x));
+    backdrop.setAttribute('y', String(dims.y));
+    backdrop.setAttribute('width', String(dims.width));
+    backdrop.setAttribute('height', String(dims.height));
+    backdrop.setAttribute('fill', background);
+    clone.insertBefore(backdrop, clone.firstChild);
+    return {
+      xml: new XMLSerializer().serializeToString(clone),
+      width: dims.width,
+      height: dims.height,
+      background: background
+    };
+  }
+
+  function diagramImage(container) {
+    var info = serializedDiagram(container);
+    if (!info) return Promise.reject(new Error('diagram SVG is missing'));
+    var url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(info.xml);
+    return new Promise(function(resolve, reject) {
+      var img = new Image();
+      img.onload = function() {
+        try {
+          var maxSide = 8192;
+          var scale = Math.min(2, maxSide / Math.max(info.width, info.height));
+          if (!(scale > 0)) scale = 1;
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(info.width * scale));
+          canvas.height = Math.max(1, Math.round(info.height * scale));
+          var ctx = canvas.getContext('2d');
+          if (!ctx) throw new Error('canvas is unavailable');
+          ctx.fillStyle = info.background;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas);
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = function() { reject(new Error('diagram image failed to load')); };
+      img.src = url;
+    });
+  }
+
+  function canvasToPngBlob(canvas) {
+    return new Promise(function(resolve) {
+      canvas.toBlob(function(blob) { resolve(blob); }, 'image/png');
+    });
+  }
+
+  function flashDiagramAction(button) {
+    var original = button.innerHTML;
+    button.innerHTML = DIAGRAM_ICONS.check;
+    button.classList.add('copied');
+    setTimeout(function() {
+      button.innerHTML = original;
+      button.classList.remove('copied');
+    }, DIAGRAM_ACTION_FLASH_MS);
+  }
+
+  function copyDiagramCode(container, button) {
+    var source = container.getAttribute('data-mermaid-source') || '';
+    if (!source) return;
+    var cfg = previewConfig();
+    var done = function() {
+      flashDiagramAction(button);
+      diagramToast(cfg.diagramCodeCopiedJs || 'Code copied');
+    };
+    if (window.__mdp && window.__mdp.copyText) {
+      window.__mdp.copyText(source, done);
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(source).then(done, function() {});
+    }
+  }
+
+  function copyDiagramImage(container, button) {
+    var cfg = previewConfig();
+    var fail = function() {
+      diagramToast(cfg.diagramImageCopyFailedJs || 'Could not copy image');
+    };
+    button.disabled = true;
+    diagramImage(container).then(function(canvas) {
+      if (window.ipc && window.ipc.postMessage) {
+        // 桌面页不是安全上下文，写原生剪贴板交给 Rust；结果由 Rust 回传 toast
+        var dataUrl = canvas.toDataURL('image/png');
+        window.ipc.postMessage('copy-image\n' + dataUrl.replace(/^data:image\/png;base64,/, ''));
+        return;
+      }
+      if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === 'undefined') {
+        throw new Error('clipboard API unavailable');
+      }
+      return canvasToPngBlob(canvas).then(function(blob) {
+        if (!blob) throw new Error('PNG encoding failed');
+        return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      }).then(function() {
+        flashDiagramAction(button);
+        diagramToast(cfg.diagramImageCopiedJs || 'Image copied');
+      });
+    }).catch(fail).then(function() {
+      button.disabled = false;
+    });
+  }
+
+  function openDiagramFullscreen(container) {
+    var info = serializedDiagram(container);
+    if (!info || !window.__mdp || !window.__mdp.openLightbox) return;
+    var url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(info.xml);
+    window.__mdp.openLightbox(url, '', null, true);
+  }
+
+  function diagramActionButton(action, label, icon) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mdp-mermaid-action';
+    button.setAttribute('data-mermaid-action', action);
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.innerHTML = icon;
+    return button;
+  }
+
+  function attachMermaidActions(container) {
+    if (!container.querySelector('svg')) return;
+    var stale = container.querySelectorAll('.mdp-mermaid-actions');
+    Array.prototype.forEach.call(stale, function(bar) {
+      if (bar.parentNode) bar.parentNode.removeChild(bar);
+    });
+    var cfg = previewConfig();
+    var bar = document.createElement('div');
+    bar.className = 'mdp-mermaid-actions';
+    bar.setAttribute('role', 'group');
+    var codeBtn = diagramActionButton('code', cfg.diagramCopyCodeJs || 'Copy code', DIAGRAM_ICONS.code);
+    var imageBtn = diagramActionButton('copy-image', cfg.diagramCopyImageJs || 'Copy image', DIAGRAM_ICONS.copy);
+    var fullBtn = diagramActionButton('fullscreen', cfg.diagramFullscreenJs || 'View fullscreen', DIAGRAM_ICONS.fullscreen);
+    codeBtn.addEventListener('click', function(event) {
+      event.preventDefault();
+      event.stopPropagation();
+      copyDiagramCode(container, codeBtn);
+    });
+    imageBtn.addEventListener('click', function(event) {
+      event.preventDefault();
+      event.stopPropagation();
+      copyDiagramImage(container, imageBtn);
+    });
+    fullBtn.addEventListener('click', function(event) {
+      event.preventDefault();
+      event.stopPropagation();
+      openDiagramFullscreen(container);
+    });
+    bar.appendChild(codeBtn);
+    bar.appendChild(imageBtn);
+    bar.appendChild(fullBtn);
+    container.appendChild(bar);
+  }
+
   function renderMermaid(container, source) {
     if (!window.mermaid || !window.mermaid.render) return;
     var id = 'mdp-mermaid-' + (++mermaidSeq);
@@ -179,6 +384,7 @@
         container.className = 'mdp-mermaid';
         container.dataset.mermaidTheme = theme;
         container.innerHTML = result.svg || result;
+        attachMermaidActions(container);
       }).catch(function(err) {
         container.className = 'mdp-mermaid-error';
         container.textContent = source;

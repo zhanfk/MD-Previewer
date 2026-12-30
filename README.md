@@ -47,6 +47,7 @@ A small, local-first Markdown reader and quick editor built with Rust and the sy
 - Includes an author mode that adds copy buttons for the chapter heading line, the title without its chapter number, and the whole body.
 - Reloads previews when another editor changes the file.
 - Supports tables, task lists, syntax highlighting, GitHub alerts, KaTeX, Mermaid, local images, and local document links.
+- Mermaid diagrams in preview have a top-right toolbar to copy the source code, copy the rendered image to the clipboard, or enter true fullscreen with mouse-wheel zoom, drag panning across the screen, and one-click reset to the centered full view.
 - Includes preview search, word highlighting (select or double-click a word and every other occurrence is marked), content zoom, print, source editing, and reliable autosave.
 - Big-document friendly: only the visible part renders on the first paint, so multi-megabyte Markdown opens straight away; a search with too many matches marks the first 2000 instead of freezing the UI.
 - Uses native iOS and Android shells for read-only mobile previews.

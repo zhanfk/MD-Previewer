@@ -173,6 +173,7 @@ impl Desktop {
             temp_files: Vec::new(),
             bench_started: None,
             ready: false,
+            lightbox_was_maximized: None,
         })
     }
 }

@@ -60,6 +60,8 @@ pub(crate) enum IpcMessage {
     Save(String),
     ExportHtml(String),
     ExportImage(String),
+    CopyImage(String),
+    LightboxFullscreen(bool),
     /// 关窗前请求页面保存，页面发现没有脏内容时回这条，事件循环据此继续退出
     SaveSkipped,
     DirtyChanged(bool),
@@ -179,6 +181,8 @@ pub(crate) fn parse_ipc_message(body: &str) -> Option<IpcMessage> {
         "dirty:0" => Some(IpcMessage::DirtyChanged(false)),
         "edit-mode:1" => Some(IpcMessage::EditMode(true)),
         "edit-mode:0" => Some(IpcMessage::EditMode(false)),
+        "lightbox-fullscreen:1" => Some(IpcMessage::LightboxFullscreen(true)),
+        "lightbox-fullscreen:0" => Some(IpcMessage::LightboxFullscreen(false)),
         "external-change:dirty" => Some(IpcMessage::ExternalChangeResolved { dirty: true }),
         "external-change:clean" => Some(IpcMessage::ExternalChangeResolved { dirty: false }),
         "external-change:discard" => Some(IpcMessage::ExternalChangeDiscard),
@@ -212,6 +216,9 @@ pub(crate) fn parse_ipc_message(body: &str) -> Option<IpcMessage> {
     }
     if let Some(png_b64) = body.strip_prefix("export-image\n") {
         return Some(IpcMessage::ExportImage(png_b64.to_string()));
+    }
+    if let Some(png_b64) = body.strip_prefix("copy-image\n") {
+        return Some(IpcMessage::CopyImage(png_b64.to_string()));
     }
     let (prefix, rest) = body.split_once(':')?;
     let message = match prefix {
